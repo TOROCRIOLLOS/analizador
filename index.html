@@ -99,7 +99,7 @@ button[disabled]{opacity:.45;cursor:default}
       <video id="vid" playsinline muted controls hidden></video><canvas id="ov"></canvas></div>
     <div id="st" class="mut" style="font-size:14px;margin-top:8px" aria-live="polite"></div>
     <div class="prog" id="pg" hidden><i></i></div>
-    <div class="acts2" id="stageActs" hidden><button type="button" class="newBtn">↺ New analysis</button></div>
+    <div class="acts2" id="stageActs"><button type="button" class="newBtn">↺ New analysis</button></div>
   </div>
   <div class="panel" id="panel" hidden>
     <div class="hd"><h2 id="pName">—</h2><span class="num" id="pScore">—</span></div>
@@ -179,6 +179,8 @@ details summary{cursor:pointer;font-weight:600;padding:10px 0;min-height:44px}
   </details>
 </div></section>
 
+<button type="button" class="newBtn fab" id="fab" hidden>↺ New analysis</button>
+<style>.fab{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));z-index:20;background:var(--cy);color:#2a1200;border-color:var(--cy);font-weight:700;border-radius:999px;padding:12px 20px;box-shadow:0 6px 20px rgba(0,0,0,.35)}</style>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/pose.js" crossorigin="anonymous"></script>
 <script>
 {
@@ -588,11 +590,11 @@ function resetAll(){
   const g=ov.getContext('2d'); g.clearRect(0,0,ov.width,ov.height);
   FR=[]; RES=null; $('panel').hidden=true; $('rep').hidden=true; $('expBox').hidden=true; $('expOut').innerHTML='';
   $('expBtn').textContent='Create video with panel'; $('expBtn').disabled=false; $('saveMsg').textContent=''; $('saveBtn').disabled=false;
-  $('cam').value=''; $('pick').value=''; $('pg').hidden=true; $('stageActs').hidden=true; st('');
+  $('cam').value=''; $('pick').value=''; $('pg').hidden=true; st('');
   window.scrollTo({top:0,behavior:'smooth'}); setTimeout(()=>{try{wheel.focus({preventScroll:true})}catch(e){}},400);
 }
 document.querySelectorAll('.newBtn').forEach(b=>b.onclick=resetAll);
-new MutationObserver(()=>{$('stageActs').hidden=!(FR.length&&$('pg').hidden)}).observe($('st'),{childList:true,characterData:true,subtree:true});
+const syncFab=()=>{$('fab').hidden=vid.hidden};new MutationObserver(syncFab).observe(vid,{attributes:true,attributeFilter:['hidden']});syncFab();
 
 /* ---------- historial ---------- */
 const HK='tec_hist_v1', LBKG=0.45359237;
