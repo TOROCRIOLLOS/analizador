@@ -36,7 +36,18 @@ button[disabled]{opacity:.45;cursor:default}
 .top p{margin:0 0 18px;max-width:60ch}
 .lbl{font-size:14px;color:var(--mut);margin:14px 0 6px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.chips button{min-height:44px}.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chips button{min-height:44px}
+#exQ{width:100%;font:16px Barlow,sans-serif;min-height:46px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin-bottom:8px}
+#exQ:focus-visible{outline:3px solid var(--cy);outline-offset:1px}
+.grp{flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:4px;margin-bottom:8px}.grp button{flex:none;min-height:38px;padding:6px 12px;font-size:14px;scroll-snap-align:start}
+.wheel{position:relative;height:232px;overflow-y:auto;scroll-snap-type:y mandatory;border:1px solid var(--line);border-radius:12px;background:var(--card);-webkit-mask-image:linear-gradient(transparent,#000 28%,#000 72%,transparent);mask-image:linear-gradient(transparent,#000 28%,#000 72%,transparent);overscroll-behavior:contain}
+.wheel ul{list-style:none;margin:0;padding:92px 0}
+.wheel li{height:48px;scroll-snap-align:center;display:flex;flex-direction:column;justify-content:center;padding:0 16px;cursor:pointer;line-height:1.15;opacity:.55;transition:opacity .15s}
+.wheel li b{font:700 19px/1.1 "Barlow Condensed",sans-serif;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wheel li small{font-size:12.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wheel li[aria-selected=true]{opacity:1}.wheel li[aria-selected=true] b{color:var(--cy)}
+.wheel li.empty{opacity:1;color:var(--mut);cursor:default}
+.wsel{position:sticky;top:92px;height:48px;margin-bottom:-48px;border-top:1px solid var(--cy);border-bottom:1px solid var(--cy);pointer-events:none;z-index:1}
+.exinfo{font-size:14px;color:var(--mut);margin-top:8px;line-height:1.4}.exinfo b{color:var(--ink)}.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}
 .acts input{position:absolute;opacity:0;width:1px;height:1px}
 .tip{font-size:14px;color:var(--mut);margin:12px 0 0}
@@ -44,8 +55,11 @@ button[disabled]{opacity:.45;cursor:default}
 <section class="band top"><div class="wrap">
   <h1>Analizador de técnica</h1>
   <p class="mut">Graba una serie de lado, de frente o de atrás, o usa la cámara en vivo. La app detecta 33 puntos del cuerpo en cada cuadro, cuenta las reps y califica cada una. El video se procesa en tu teléfono y no se sube a ningún lado.</p>
-  <div class="lbl">Ejercicio</div>
-  <div class="chips" id="exChips"></div>
+  <div class="lbl">Ejercicio <span id="exCount"></span></div>
+  <input id="exQ" type="search" placeholder="Buscar ejercicio (ej. squat, clean, jump)…" autocomplete="off" aria-label="Buscar ejercicio">
+  <div class="chips grp" id="grpChips"></div>
+  <div class="wheel" id="wheel" role="listbox" aria-label="Lista de ejercicios" tabindex="0"><div class="wsel" aria-hidden="true"></div><ul id="exList"></ul></div>
+  <div class="exinfo" id="exInfo"></div>
   <div class="lbl">Vista de la cámara</div>
   <div class="chips" id="viewChips"></div>
   <div class="acts">
@@ -130,12 +144,36 @@ h3{font-size:24px;margin:28px 0 10px}
 <script>
 {
 const $=id=>document.getElementById(id);
-const EXN={dl:'Peso muerto',sq:'Sentadilla',pp:'Push press'};
-let EXK='dl', VIEW='auto';
+const EXL=[{"n": "BACK SQUAT", "f": "sq", "t": "", "es": "Sentadilla trasera", "g": "Sentadilla y zancada", "d": "barra · 3x5 · RPE 8", "w": "Week 1"}, {"n": "BOX JUMP", "f": "jump", "t": "", "es": "Salto al cajón", "g": "Saltos", "d": "caja · sentado co balanceo · 3x5", "w": "Week 1"}, {"n": "PIN FRONT SQUAT", "f": "sq", "t": "", "es": "Sentadilla frontal desde pines", "g": "Sentadilla y zancada", "d": "barra/safety bar · 3x5 · RPE 8", "w": "Week 1"}, {"n": "STEP LUNGE", "f": "sq", "t": "", "es": "Zancada caminando", "g": "Sentadilla y zancada", "d": "mancuernas · 3X20 MTS", "w": "Week 1"}, {"n": "BANDED HOPS", "f": "jump", "t": "", "es": "Saltos asistidos con liga", "g": "Saltos", "d": "liga · asistidos · 3x15", "w": "Week 1"}, {"n": "HOLLOW ROCKS", "f": "gen", "t": "", "es": "Hollow rocks", "g": "Core, drills y máquinas", "d": "macuera · carga e brazos · 3x15", "w": "Week 1"}, {"n": "V.UPS INVERTIDOS", "f": "gen", "t": "", "es": "V-ups invertidos en TRX", "g": "Core, drills y máquinas", "d": "trx · 3x15", "w": "Week 1"}, {"n": "LEG PRESS", "f": "sq", "t": "", "es": "Prensa de piernas", "g": "Sentadilla y zancada", "d": "maquina · 3x15 · 300 LB", "w": "Week 1"}, {"n": "NORDIC CURLS", "f": "gen", "t": "", "es": "Curl nórdico", "g": "Core, drills y máquinas", "d": "3x10", "w": "Week 1"}, {"n": "MILITARY SH. PRESS", "f": "pp", "t": "", "es": "Press militar", "g": "Press arriba", "d": "barra · 3x8 · 50 LB X SIDE", "w": "Week 1"}, {"n": "DIPS", "f": "bench", "t": "sh", "es": "Fondos en paralelas", "g": "Press acostado y fondos", "d": "fonderas · 3x10", "w": "Week 1"}, {"n": "OVER HEAD TRICEP EXT.", "f": "row", "t": "", "es": "Extensión de tríceps sobre la cabeza", "g": "Jalón, remo y brazos", "d": "poleas · cuerda · 3x12", "w": "Week 1"}, {"n": "RACK ROWS", "f": "row", "t": "", "es": "Remo con barra en rack", "g": "Jalón, remo y brazos", "d": "barra · 3x8 · 25 KG X SIDE", "w": "Week 1"}, {"n": "SEATED FRONTAL ROWS", "f": "row", "t": "", "es": "Remo sentado en polea", "g": "Jalón, remo y brazos", "d": "poleas · agarre triangulo · 3x10 · 80 KG", "w": "Week 1"}, {"n": "HAMMER B. CURL", "f": "row", "t": "", "es": "Curl martillo", "g": "Jalón, remo y brazos", "d": "mancuernas · 3x12 · 17 KG", "w": "Week 1"}, {"n": "BENCH PRESS", "f": "bench", "t": "", "es": "Press de banca", "g": "Press acostado y fondos", "d": "3x5 · RPE 8", "w": "Week 1"}, {"n": "FRONTAL BALL TOSS", "f": "throw", "t": "", "es": "Lanzamiento frontal de balón", "g": "Lanzamientos", "d": "slamball · pies estaticos · 3x5", "w": "Week 1"}, {"n": "PIN BENCH PRESS", "f": "bench", "t": "", "es": "Press de banca desde pines", "g": "Press acostado y fondos", "d": "cadillac bar · 3x5", "w": "Week 1"}, {"n": "FLOOR VERTICAL BALL TOSS", "f": "throw", "t": "", "es": "Lanzamiento vertical de balón", "g": "Lanzamientos", "d": "slam ball · 3X10", "w": "Week 1"}, {"n": "HANG CLEAN&PRESS", "f": "pp", "t": "", "es": "Clean colgado y press", "g": "Press arriba", "d": "mancuernas · 3x12 · 15 KG", "w": "Week 1"}, {"n": "K2E", "f": "gen", "t": "", "es": "Rodillas a codos colgado", "g": "Core, drills y máquinas", "d": "colgado · 3x12", "w": "Week 1"}, {"n": "DEAD BUG ARM REACHES", "f": "gen", "t": "", "es": "Dead bug con alcance de brazos", "g": "Core, drills y máquinas", "d": "3X12", "w": "Week 1"}, {"n": "DEAD LIFT", "f": "dl", "t": "", "es": "Peso muerto", "g": "Bisagra", "d": "3x5 · RPE 8 · 435 LB 1 RPM", "w": "Week 1"}, {"n": "BACK BALL TOSS", "f": "throw", "t": "", "es": "Lanzamiento de balón hacia atrás", "g": "Lanzamientos", "d": "slamball · 3x5 · 12 LB", "w": "Week 1"}, {"n": "ISO PIN DEAD LIFT", "f": "dl", "t": "", "es": "Peso muerto isométrico en pines", "g": "Bisagra", "d": "hex bar · 3\" HOLD · 3x5 · 315", "w": "Week 1"}, {"n": "HANG POWER CLEAN", "f": "oly", "t": "", "es": "Power clean colgado", "g": "Olímpicos", "d": "slamball · 3x5", "w": "Week 1"}, {"n": "HAM. FLEX TANTRUMS", "f": "gen", "t": "", "es": "Pataleo de isquiotibiales con liga", "g": "Core, drills y máquinas", "d": "liga · boca abajo · 3x15", "w": "Week 1"}, {"n": "SUPERMAN", "f": "gen", "t": "", "es": "Superman", "g": "Core, drills y máquinas", "d": "hold · 3X45\"", "w": "Week 1"}, {"n": "1 LEG IPSILAT. KB SWING", "f": "dl", "t": "", "es": "Swing con kettlebell a una pierna", "g": "Bisagra", "d": "kb · 3X12 c/pierna", "w": "Week 1"}, {"n": "FRONT SQUAT", "f": "sq", "t": "", "es": "Sentadilla frontal", "g": "Sentadilla y zancada", "d": "barra · con talon elevado (tacon) · 2 · *5-5", "w": "Week 6"}, {"n": "JOGGY A", "f": "gen", "t": "", "es": "Skip A", "g": "Core, drills y máquinas", "d": "4 · 10 MTS", "w": "Week 6"}, {"n": "JOGGY B", "f": "gen", "t": "", "es": "Skip B", "g": "Core, drills y máquinas", "d": "4 · 10 MTS", "w": "Week 6"}, {"n": "BUTT KICKS", "f": "gen", "t": "", "es": "Talones a glúteos", "g": "Core, drills y máquinas", "d": "4 · 10 MTS", "w": "Week 6"}, {"n": "PLYO BOX JUMP", "f": "jump", "t": "", "es": "Salto pliométrico al cajón", "g": "Saltos", "d": "3 · 5", "w": "Week 6"}, {"n": "BALL HEEL KICKS", "f": "gen", "t": "", "es": "Talones al balón", "g": "Core, drills y máquinas", "d": "fisioball · sentado · 3 · 20", "w": "Week 6"}, {"n": "PATALEO", "f": "gen", "t": "", "es": "Pataleo con liga", "g": "Core, drills y máquinas", "d": "liga tranversal en rack · boca arriba , piernas estiradas · 3 · 20", "w": "Week 6"}, {"n": "LATERAL JUMPS", "f": "jump", "t": "", "es": "Saltos laterales", "g": "Saltos", "d": "brinco de distancia lateral · 3 · 10", "w": "Week 6"}, {"n": "CLEAN DEAD LIFT-HIGH PULL", "f": "oly", "t": "", "es": "Peso muerto de clean + jalón alto", "g": "Olímpicos", "d": "barra · 3 · 3 · potencia", "w": "Week 6"}, {"n": "HANG SQ. CLEAN", "f": "oly", "t": "", "es": "Squat clean colgado", "g": "Olímpicos", "d": "barra · 3 · 3 · velocidad", "w": "Week 6"}, {"n": "LATERAL 1 LEG HOPS", "f": "jump", "t": "", "es": "Saltos laterales a una pierna", "g": "Saltos", "d": "3 · 5", "w": "Week 6"}, {"n": "COLGADO PATALEO FRONTAL", "f": "gen", "t": "", "es": "Pataleo frontal colgado", "g": "Core, drills y máquinas", "d": "liga tranversal en rack · colgado · 3 · 20", "w": "Week 6"}, {"n": "JUMPING LUNGES", "f": "jump", "t": "", "es": "Zancadas con salto", "g": "Saltos", "d": "despegue de rebote · 3 · 20", "w": "Week 6"}, {"n": "BROAD JUMP DIAGONAL", "f": "jump", "t": "", "es": "Salto largo en diagonal", "g": "Saltos", "d": "brincos continuos de potencia · 3 · 20 mts", "w": "Week 6"}, {"n": "CLEAN", "f": "oly", "t": "", "es": "Clean", "g": "Olímpicos", "d": "barra · 2 · 2 · 7", "w": "Week 6"}, {"n": "LEG EXT", "f": "gen", "t": "", "es": "Extensión de piernas", "g": "Core, drills y máquinas", "d": "maquina · pausa contracción concentrica · 1 · fallo", "w": "Week 8"}, {"n": "PULL UPS DROP SET", "f": "row", "t": "sh", "es": "Dominadas", "g": "Jalón, remo y brazos", "d": "rack · 1 · fallo · 10", "w": "Week 8"}, {"n": "BRINCO EN PUNTA + TOQUE DE PISO", "f": "jump", "t": "", "es": "Salto en puntas + toque de piso", "g": "Saltos", "d": "3 · 20 MTS", "w": "Week 10"}, {"n": "DROP + BRINCO DE ALTURA CON CAIDA EN SPLIT", "f": "jump", "t": "", "es": "Caída + salto con aterrizaje en split", "g": "Saltos", "d": "3 · 3p/pierna", "w": "Week 10"}, {"n": "DESPEGUE HINCADO + BROAD JUMPS", "f": "jump", "t": "", "es": "Despegue hincado + saltos largos", "g": "Saltos", "d": "1 despegue + 3 broad jump · 3 · 3", "w": "Week 10"}, {"n": "KNEEL HIP EXT.+ LATERAL WALL SLAM", "f": "throw", "t": "", "es": "Extensión de cadera hincado + slam lateral", "g": "Lanzamientos", "d": "slam ball · explosivos y continuos · 3 · 10", "w": "Week 10"}, {"n": "1 LEG DIAGONAL JUMPS", "f": "jump", "t": "", "es": "Saltos diagonales a una pierna", "g": "Saltos", "d": "explosivo continuo · 3 · 20 mts", "w": "Week 10"}, {"n": "2 FEET HOPS", "f": "jump", "t": "", "es": "Saltos a dos pies", "g": "Saltos", "d": "3 · 20 MTS", "w": "Week 10"}, {"n": "SPLIT HOPS", "f": "jump", "t": "", "es": "Saltos en split", "g": "Saltos", "d": "3 · 20 MTS", "w": "Week 10"}, {"n": "LAT1 LEG LAT. HOP + LAT JUMP", "f": "jump", "t": "", "es": "Hop lateral + salto lateral", "g": "Saltos", "d": "aterrizamos con punta reactiva, propulsamos con potencia", "w": "Week 10"}, {"n": "1LEG HOP LATERAL + BRINCO ALTURA", "f": "jump", "t": "", "es": "Hop lateral + salto vertical", "g": "Saltos", "d": "contactos rapidos y reactivos · 3 · 10 mts /lado", "w": "Week 10"}, {"n": "SPLIT DROP + LAT 3 STEP SPRINT", "f": "gen", "t": "", "es": "Caída en split + sprint lateral de 3 pasos", "g": "Core, drills y máquinas", "d": "3 · 3 /lado", "w": "Week 10"}, {"n": "BANDED KB SWING", "f": "dl", "t": "", "es": "Swing con kettlebell y liga", "g": "Bisagra", "d": "liga, kb · explosivoc · 3 · 10", "w": "Week 10"}, {"n": "CONTRA. LAT DROP + LATERAL BALL TOSS", "f": "throw", "t": "", "es": "Caída lateral + lanzamiento lateral", "g": "Lanzamientos", "d": "el toss es rapido y reactivo · 3 · 5 p /lado", "w": "Week 10"}, {"n": "KNEEL HIP EXT.+ FRONTAL WALL SLAM", "f": "throw", "t": "", "es": "Extensión de cadera hincado + slam frontal", "g": "Lanzamientos", "d": "slam ball · explosivos y continuos · 3 · 10", "w": "Week 14"}, {"n": "PIN ZERCHER SQUAT", "f": "sq", "t": "", "es": "Sentadilla Zercher desde pines", "g": "Sentadilla y zancada", "d": "barra · 3 · 5 · 90 KG", "w": "Week 18"}, {"n": "SPLIT SQUAT", "f": "sq", "t": "", "es": "Sentadilla dividida", "g": "Sentadilla y zancada", "d": "trap/hex bar · 2 · 12c/pierna · 60 KG", "w": "Week 18"}, {"n": "POWER STEP UP", "f": "sq", "t": "", "es": "Subida explosiva al cajón", "g": "Sentadilla y zancada", "d": "pelota, caja · 2 · 10/piera · 28 KG", "w": "Week 18"}, {"n": "KNEEL P. PRESS", "f": "pp", "t": "", "es": "Press hincado", "g": "Press arriba", "d": "barra · 3 · *5-5 · 20 KG", "w": "Week 18"}, {"n": "POWER CLEAN", "f": "oly", "t": "", "es": "Power clean", "g": "Olímpicos", "d": "barra · 3 · 2 · 80 KG", "w": "Week 18"}, {"n": "ISO SQUAT + JUMP", "f": "jump", "t": "", "es": "Sentadilla isométrica + salto", "g": "Saltos", "d": "trap/hex bar · 3 · 3", "w": "Week 18"}, {"n": "PUSH JERK", "f": "pp", "t": "", "es": "Push jerk", "g": "Press arriba", "d": "barra · 3 · 3 · potencia 60 KG", "w": "Week 18"}, {"n": "HIP POWER CLEAN", "f": "oly", "t": "", "es": "Power clean desde la cadera", "g": "Olímpicos", "d": "barra · 2 · 3 · speed 60 KG", "w": "Week 18"}, {"n": "SQUAT CLEAN", "f": "oly", "t": "", "es": "Squat clean", "g": "Olímpicos", "d": "barra · 2 · 2 · 60 KG", "w": "Week 18"}, {"n": "1LEG LAT. HOPS", "f": "jump", "t": "", "es": "Saltos laterales a una pierna", "g": "Saltos", "d": "contactos rapidos y reactivos · 2 · 20 · 2", "w": "Week 18"}, {"n": "CLOSE BENCH PRESS", "f": "bench", "t": "", "es": "Press de banca agarre cerrado", "g": "Press acostado y fondos", "d": "mancuernas · 3 · *6-6 · 70 KG", "w": "Week 18"}, {"n": "KNEEL PIN P. PRESS", "f": "pp", "t": "", "es": "Press hincado desde pines", "g": "Press arriba", "d": "barra · 3 · *5-5 · 3/3 @25 KG", "w": "Week 20"}, {"n": "SLED PUSH", "f": "gen", "t": "", "es": "Empuje de trineo", "g": "Core, drills y máquinas", "d": "trap/hex bar · 3 · 20 mts · 8", "w": "Week 22"}, {"n": "1LEG DROP + 1 LEG BROAD JUMP", "f": "jump", "t": "", "es": "Caída y salto largo a una pierna", "g": "Saltos", "d": "4 · 1 drop/ 2 b. jumps x3 c/ pierna", "w": "Week 22"}, {"n": "1 KNEE STANCE BROAD JUMP", "f": "jump", "t": "", "es": "Salto largo desde rodilla", "g": "Saltos", "d": "4 · 3 c/pierna", "w": "Week 22"}, {"n": "HANG SNATCH", "f": "oly", "t": "", "es": "Arranque colgado", "g": "Olímpicos", "d": "barra · 3 · 5 · 7", "w": "Week 22"}, {"n": "ABS WHEEL", "f": "gen", "t": "", "es": "Rueda abdominal", "g": "Core, drills y máquinas", "d": "rueda · 3 · 8", "w": "Week 22"}, {"n": "T2B", "f": "gen", "t": "", "es": "Pies a la barra", "g": "Core, drills y máquinas", "d": "colgado · 3 · 15", "w": "Week 22"}, {"n": "BRINCOS LATERALES SOBRE OBSTÁCULO", "f": "jump", "t": "", "es": "Saltos laterales sobre obstáculo", "g": "Saltos", "d": "caida con rebote a dos pies · 4 · 10", "w": "Week 22"}, {"n": "BRINCO ALTURA + SPRINT FRONTAL", "f": "jump", "t": "", "es": "Salto vertical + sprint", "g": "Saltos", "d": "caida en split para iniciar arranque · 4 · 2 p/pierna", "w": "Week 22"}, {"n": "SIT UP + GLUTE BRIDGE", "f": "gen", "t": "", "es": "Abdominal + puente de glúteo", "g": "Core, drills y máquinas", "d": "pelota · p presionando pelota entre rodillas · 3 · 10", "w": "Week 22"}, {"n": "LAT PLANK CRUNCH", "f": "gen", "t": "", "es": "Plancha lateral con crunch", "g": "Core, drills y máquinas", "d": "3 · 10 p /lado", "w": "Week 22"}, {"n": "INCLINE CLOSE BENCH PRESS", "f": "bench", "t": "", "es": "Press inclinado agarre cerrado", "g": "Press acostado y fondos", "d": "mancuernas · 3 · *6-6 · 3/3 @70Lbs", "w": "Week 22"}, {"n": "INCLINE BENCH PRESS", "f": "bench", "t": "", "es": "Press inclinado", "g": "Press acostado y fondos", "d": "barra · 3 · 12 · 8", "w": "Week 23"}, {"n": "LAT JUMP + BOX JUMP", "f": "jump", "t": "", "es": "Salto lateral + salto al cajón", "g": "Saltos", "d": "3 · 3 c/lado", "w": "Week 26"}, {"n": "LATERAL SPRINT", "f": "gen", "t": "", "es": "Sprint lateral", "g": "Core, drills y máquinas", "d": "split stance · 3 · 3 c/pierna", "w": "Week 26"}, {"n": "SPLIT JUMP + LEG SWITCH EN SALTO", "f": "jump", "t": "", "es": "Split jump con cambio de pierna", "g": "Saltos", "d": "cambiar los pies e el aire y caer en la posición inicial · 4 · 3 c/pierna", "w": "Week 26"}, {"n": "LAT BALL SLAM", "f": "throw", "t": "", "es": "Slam lateral de balón", "g": "Lanzamientos", "d": "4 · 12p/lado", "w": "Week 26"}];
+EXL.sort((x,y)=>x.n.localeCompare(y.n,'es'));
+const FAMN={dl:'bisagra de cadera',sq:'sentadilla / zancada',pp:'press arriba',bench:'press acostado / fondos',oly:'levantamiento olímpico',jump:'salto',row:'jalón / remo',throw:'lanzamiento',gen:'conteo de reps, ritmo y recorrido'};
+const FAMV={dl:'de lado (y de frente para simetría)',sq:'de lado (y de frente para rodillas)',pp:'de lado',bench:'de lado o desde los pies',oly:'de lado',jump:'de frente o de lado',row:'de lado',throw:'de lado',gen:'de lado'};
+let EXSEL=null, VIEW='auto', GRP='Todos', Q='';
+try{const sv=localStorage.getItem('tec_exn');EXSEL=EXL.find(e=>e.n==sv)||null}catch(e){}
+EXSEL=EXSEL||EXL.find(e=>e.n=='DEAD LIFT')||EXL[0];
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const wheel=$('wheel'), ul=$('exList');
+const groups=['Todos',...new Set(EXL.map(e=>e.g))];
+$('grpChips').innerHTML=groups.map(g=>`<button type="button" data-g="${esc(g)}" aria-pressed="${g==GRP}">${esc(g)}</button>`).join('');
+$('grpChips').onclick=e=>{const b=e.target.closest('button');if(!b)return;GRP=b.dataset.g;$('grpChips').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.g==GRP));renderList(true)};
+$('exQ').oninput=e=>{Q=e.target.value.trim().toLowerCase();renderList(true)};
+const norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function renderList(pickFirst){
+  const items=EXL.filter(e=>(GRP=='Todos'||e.g==GRP)&&(!Q||norm(e.n+' '+e.es+' '+e.g).includes(norm(Q))));
+  ul.innerHTML=items.length?items.map(e=>`<li role="option" data-i="${EXL.indexOf(e)}" aria-selected="${e===EXSEL}"><b>${esc(e.n)}</b><small>${esc(e.es)}</small></li>`).join(''):'<li class="empty">Sin resultados</li>';
+  $('exCount').textContent=`· ${items.length} de ${EXL.length}`;
+  if(pickFirst&&items.length&&!items.includes(EXSEL)) choose(items[0]);
+  requestAnimationFrame(()=>{const li=ul.querySelector('[aria-selected=true]');wheel.scrollTop=li?li.offsetTop-(wheel.clientHeight-li.offsetHeight)/2:0});
+}
+function choose(e){ if(!e||e===EXSEL)return; EXSEL=e; try{localStorage.setItem('tec_exn',e.n)}catch(_){}
+  ul.querySelectorAll('li[data-i]').forEach(li=>li.setAttribute('aria-selected',EXL[+li.dataset.i]===e)); info(); if(FR.length) finish(); }
+function info(){const e=EXSEL;$('exInfo').innerHTML=`<b>${esc(e.n)}</b> · ${esc(e.es)}<br>En tu programa (${esc(e.w)}): ${esc(e.d||'—')}<br>Se analiza como <b>${FAMN[e.f]}</b>. Mejor vista: ${FAMV[e.f]}.`}
+let wt=0; wheel.addEventListener('scroll',()=>{clearTimeout(wt);wt=setTimeout(()=>{const c=wheel.scrollTop+wheel.clientHeight/2;let best=null,bd=1e9;ul.querySelectorAll('li[data-i]').forEach(li=>{const d=Math.abs(li.offsetTop+li.offsetHeight/2-c);if(d<bd){bd=d;best=li}});if(best)choose(EXL[+best.dataset.i])},140)},{passive:true});
+ul.onclick=ev=>{const li=ev.target.closest('li[data-i]');if(!li)return;wheel.scrollTo({top:li.offsetTop-(wheel.clientHeight-li.offsetHeight)/2,behavior:'smooth'});choose(EXL[+li.dataset.i])};
+wheel.onkeydown=ev=>{if(ev.key!='ArrowDown'&&ev.key!='ArrowUp')return;ev.preventDefault();const lis=[...ul.querySelectorAll('li[data-i]')];const k=lis.findIndex(li=>li.getAttribute('aria-selected')=='true');const nx=lis[Math.max(0,Math.min(lis.length-1,k+(ev.key=='ArrowDown'?1:-1)))];if(nx)nx.click()};
+renderList(false); info();
 const chips=(el,opts,get,set)=>{el.innerHTML=opts.map(([k,t])=>`<button type="button" data-k="${k}" aria-pressed="${get()==k}">${t}</button>`).join('');
   el.onclick=e=>{const b=e.target.closest('button');if(!b)return;set(b.dataset.k);el.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.k==b.dataset.k));if(FR.length)finish()}};
-try{EXK=localStorage.getItem('tec_ex')||'dl'}catch(e){}
-chips($('exChips'),Object.entries(EXN),()=>EXK,k=>{EXK=k;try{localStorage.setItem('tec_ex',k)}catch(e){}});
 chips($('viewChips'),[['auto','Detectar sola'],['lado','De lado'],['frente','De frente'],['atras','De atrás']],()=>VIEW,k=>VIEW=k);
 
 /* ---------- pose ---------- */
@@ -183,7 +221,8 @@ const rng=(a,b)=>{const o=[];for(let i=a;i<=b;i++)o.push(i);return o};
 const lerp=(x,pts)=>{if(x<=pts[0][0])return pts[0][1];for(let i=1;i<pts.length;i++)if(x<=pts[i][0]){const[a,b]=pts[i-1],[c,d]=pts[i];return b+(d-b)*(x-a)/(c-a)}return pts[pts.length-1][1]};
 
 /* ---------- análisis ---------- */
-function analyze(fr,exk,viewSel){
+function analyze(fr,exo,viewSel){
+  const exk=exo.f;
   const n=fr.length, T=fr.map(f=>f.t), ok=fr.filter(f=>f.p).length;
   if(ok<n*0.4) return {err:'No se detectó bien el cuerpo. Graba con el cuerpo completo en cuadro y buena luz.'};
   const P=[],V=[];for(let j=0;j<33;j++){P.push([0,1].map(k=>smooth(fill(fr.map(f=>f.p?f.p[j][k]:NaN)),2)));V.push(mean(fr.filter(f=>f.p).map(f=>f.p[j][2])))}
@@ -206,11 +245,18 @@ function analyze(fr,exk,viewSel){
   const wrY=mid(15,16,1), wrX=mid(15,16,0), hipY=mid(23,24,1), hipX=mid(23,24,0), shY=mid(11,12,1), ankX=mid(27,28,0);
   const kw=T.map((_,i)=>Math.abs(x(25)[i]-x(26)[i])/Math.max(1,Math.abs(x(27)[i]-x(28)[i])));
   const tilt=T.map((_,i)=>y(15)[i]-y(16)[i]), hipTilt=T.map((_,i)=>y(23)[i]-y(24)[i]);
-  const up=exk!='sq', sig=exk=='sq'?hipY:wrY;
+  const shX=mid(11,12,0), knY=mid(25,26,1), anY=mid(27,28,1);
+  let up=!['sq','bench'].includes(exk), sig, sigX, tr;
+  if(exk=='sq'||exk=='jump'){sig=hipY;sigX=hipX;tr='la cadera'}
+  else if(exo.t=='sh'){sig=shY;sigX=shX;tr='los hombros'}
+  else if(exk=='gen'){const cand=[[wrY,wrX,'las manos'],[hipY,hipX,'la cadera'],[shY,shX,'los hombros'],[knY,mid(25,26,0),'las rodillas'],[anY,ankX,'los pies']];
+    let b=cand[0],br=-1;for(const c of cand){const r=pct(c[0],95)-pct(c[0],5);if(r>br){br=r;b=c}}[sig,sigX,tr]=b;
+    const lo0=pct(sig,5),hi0=pct(sig,95);up=med(sig)>(lo0+hi0)/2}
+  else {sig=wrY;sigX=wrX;tr=['dl','pp','bench','oly'].includes(exk)&&!/mancuerna|kb|slam|balón|polea/i.test(exo.d+' '+exo.n)?'la barra':'las manos'}
   const vel=smooth(sig.map((_,i)=>{const a=Math.max(0,i-1),b=Math.min(n-1,i+1);return -(sig[b]-sig[a])/(T[b]-T[a])*CM/100}),1);
   // repeticiones
   const v=up?sig.map(q=>-q):sig, lo=pct(v,5), hi=pct(v,95), R=hi-lo, reps=[];
-  const minCm={dl:15,sq:10,pp:15}[exk];
+  const minCm={dl:15,sq:10,pp:15,bench:10,oly:20,jump:6,row:8,throw:15,gen:6}[exk];
   if(R*CM>=minCm){ const s=v.map(q=>(q-lo)/R); let i=1;
     while(i<n){ if(s[i]>=0.5&&s[i-1]<0.5){ let a=i; while(a>0&&s[a]>0.03&&!(s[a]<0.3&&s[a-1]>s[a]+0.002))a--; if(reps.length)a=Math.max(a,reps[reps.length-1].e);
       let b=i; while(b<n-1&&s[b]>=0.5)b++; let e=b; while(e<n-1&&s[e]>0.03&&!(s[e]<0.3&&s[e+1]>s[e]+0.002))e++;
@@ -218,14 +264,18 @@ function analyze(fr,exk,viewSel){
       let h0=pk; while(h0>a&&s[h0-1]>=s[pk]-0.05)h0--; let h1=pk; while(h1<b&&s[h1+1]>=s[pk]-0.05)h1++;
       reps.push({a,h0,pk,h1,e,done:s[e]<0.3,amp:s[pk]-Math.min(s[a],s[e])}); i=b+1 } else i++ }
     const ma=med(reps.map(r=>r.amp)); for(let k=reps.length-1;k>=0;k--){const r=reps[k];if(r.h0-r.a<3||r.amp<0.7*ma||(!r.done&&r.h1>=n-2))reps.splice(k,1)} }
-  const C={T,CM,view,face,S,x,y,ang,lean,armV,midfoot,wrX,wrY,hipX,hipY,shY,ankX,kw,tilt,hipTilt,vel,sig,up,n};
+  const C={T,CM,view,face,S,x,y,ang,lean,armV,midfoot,wrX,wrY,hipX,hipY,shY,ankX,kw,tilt,hipTilt,vel,sig,sigX,up,n,tr,bar:tr=='la barra',stand:med(sig)};
   const ex=EXS[exk]; const checks=ex.checks.filter(c=>c.view=='*'||(c.view=='frente'?sym:c.view==view));
   reps.forEach((r,k)=>{
     const conc=up?[r.a,r.h0]:[r.h1,r.e], ecc=up?[r.h1,r.e]:[r.a,r.h0];
     r.k=k+1; r.conc=conc; r.ecc=ecc;
     r.tConc=T[conc[1]]-T[conc[0]]; r.tEcc=r.done||!up?T[ecc[1]]-T[ecc[0]]:NaN; r.tHold=T[r.h1]-T[r.h0];
-    r.disp=Math.abs(sig[conc[1]]-sig[conc[0]])*CM; r.vMean=r.disp/100/Math.max(.05,r.tConc);
-    r.vPeak=Math.max(...rng(conc[0],conc[1]).map(i=>vel[i]));
+    r.disp=Math.abs(sig[conc[1]]-sig[conc[0]])*CM; r.vMean=r.disp/100/Math.max(.05,r.tConc); r.dur=T[r.e]-T[r.a];
+    r.vPeak=Math.max(...rng(conc[0],conc[1]).map(i=>exk=='gen'?Math.abs(vel[i]):vel[i]));
+    r.jump=Math.max(0,(C.stand-sig[r.pk])*CM);
+  });
+  C.maxDisp=Math.max(0,...reps.map(r=>r.disp)); C.medDur=med(reps.map(r=>r.dur));
+  reps.forEach(r=>{
     r.res=checks.map(c=>{const val=c.val(r,C);if(val==null||isNaN(val))return{c,val:NaN,stat:'na',score:null};
       const R=c.r; let stat,score;
       if(R.hi){stat=val>=R.ok?'ok':val>=R.bl?'bl':'fx';score=lerp(val,[[R.bl-(R.ok-R.bl)*2,0],[R.bl,6],[R.ok,8.5],[R.ok+(R.ok-R.bl),10]])}
@@ -233,7 +283,7 @@ function analyze(fr,exk,viewSel){
       return{c,val,stat,score}});
     const sc=r.res.filter(q=>q.score!=null); r.score=sc.length?Math.round(mean(sc.map(q=>q.score))*10):null;
   });
-  return {ex,exk,view,reps,C,checks,side:L?'izquierdo':'derecho'};
+  return {ex,exk,exo,name:exo.n,view,reps,C,checks,side:L?'izquierdo':'derecho'};
 }
 const f1=v=>v.toFixed(1), f2=v=>v.toFixed(2), f0=v=>v.toFixed(0);
 const maxOn=(a,b,f)=>Math.max(...rng(a,b).map(f)), minOn=(a,b,f)=>Math.min(...rng(a,b).map(f));
@@ -241,7 +291,40 @@ const early=(r,C,frac,useConc=true)=>{const[a,b]=r.conc;const tot=Math.abs(C.sig
 const syncR=(r,C)=>{const e=early(r,C,0.4);if(e.length<2)return NaN;const a=e[0],b=e[e.length-1];const ds=C.shY[a]-C.shY[b];return Math.abs(ds)<1?NaN:(C.hipY[a]-C.hipY[b])/ds};
 const dTilt=(r,C,a,b)=>maxOn(a,b,i=>Math.abs(C.tilt[i]-C.tilt[r.a]))*C.CM;
 const dShift=(r,C,a,b)=>maxOn(a,b,i=>Math.abs((C.hipX[i]-C.ankX[i])-(C.hipX[r.a]-C.ankX[r.a])))*C.CM;
+const landW=(r,C)=>rng(r.e,Math.min(C.n-1,r.e+8));
+const elbM=(i,C)=>C.view=='lado'?C.ang(i,C.S.sh,C.S.el,C.S.wr):Math.min(C.ang(i,11,13,15),C.ang(i,12,14,16));
+const CK={
+  rit:{id:'rit',view:'*',label:'Ritmo constante',r:{ok:.15,bl:.3},fmt:(v,r)=>f1(r.dur)+' s',val:(r,C)=>C.medDur?Math.abs(r.dur-C.medDur)/C.medDur:NaN,norm:'±15% del tiempo típico',cue:'Mantén el mismo ritmo en cada repetición.'},
+  rec:{id:'rec',view:'*',label:'Recorrido completo',r:{ok:.9,bl:.8,hi:1},fmt:v=>f0(v*100)+'%',val:(r,C)=>C.maxDisp?r.disp/C.maxDisp:NaN,norm:'90% o más de tu mejor rep',cue:'Haz el recorrido completo en todas las reps, igual que la mejor.'},
+  sway:{id:'sway',view:'lado',label:'Torso sin balanceo',r:{ok:10,bl:15},fmt:v=>f0(v)+'°',val:(r,C)=>maxOn(r.a,r.e,i=>Math.abs(C.lean(i)-C.lean(r.a))),norm:'menos de 10° de cambio',cue:'Torso fijo: que trabajen los brazos, sin impulso del cuerpo.'},
+  tilt:{id:'tilt',view:'frente',label:'Nivelado entre lados',r:{ok:2,bl:4},fmt:v=>f1(v)+' cm',val:(r,C)=>dTilt(r,C,r.a,r.e),norm:'menos de 2 cm entre lados',cue:'Trabaja parejo con los dos lados.'},
+  shift:{id:'shift',view:'frente',label:'Cadera centrada',r:{ok:2,bl:4},fmt:v=>f1(v)+' cm',val:(r,C)=>dShift(r,C,r.a,r.e),norm:'menos de 2 cm de desvío',cue:'Reparte el peso igual en los dos pies.'},
+  hipX:{id:'hipX',view:'lado',label:'Extensión completa de cadera',r:{ok:170,bl:160,hi:1},fmt:v=>f0(v)+'°',val:(r,C)=>maxOn(r.conc[0],Math.min(C.n-1,r.conc[1]+3),i=>C.ang(i,C.S.sh,C.S.hip,C.S.kn)),norm:'170° o más',cue:'Termina la extensión: cadera al frente y cuerpo recto antes de jalar con los brazos.'}
+};
 const EXS={
+ bench:{phases:['arriba','bajada','abajo','subida'],checks:[
+  {id:'lock',view:'*',label:'Codos bloqueados arriba',r:{ok:165,bl:155,hi:1},fmt:v=>f0(v)+'°',val:(r,C)=>maxOn(Math.max(0,r.a-6),r.a,i=>elbM(i,C)),norm:'165° o más',cue:'Bloquea los codos arriba antes de cada rep.'},
+  {id:'ecc',view:'*',label:'Bajada controlada',r:{ok:1,bl:.7,hi:1},fmt:v=>f1(v)+' s',val:r=>r.tEcc,norm:'1 s o más',cue:'Baja controlado, sin rebotar abajo.'},
+  CK.tilt, CK.rec]},
+ oly:{phases:['inicio','jalón','recepción','regreso'],checks:[
+  CK.hipX,
+  {id:'barC',view:'lado',label:'Barra cerca del cuerpo',r:{ok:8,bl:12},fmt:v=>f1(v)+' cm',val:(r,C)=>maxOn(r.conc[0],r.conc[1],i=>Math.abs(C.x(C.S.wr)[i]-C.midfoot(i)))*C.CM,norm:'menos de 8 cm del medio pie',cue:'Barra pegada al cuerpo: codos altos y afuera.'},
+  {id:'catch',view:'lado',label:'Torso firme al recibir',r:{ok:20,bl:30},fmt:v=>f0(v)+'°',val:(r,C)=>maxOn(r.h0,r.h1,i=>Math.abs(C.lean(i))),norm:'menos de 20° desde vertical',cue:'Recibe con el pecho arriba y codos al frente.'},
+  CK.tilt, CK.shift]},
+ jump:{phases:['listo','despegue','vuelo','aterrizaje'],checks:[
+  {id:'landK',view:'lado',label:'Aterrizaje amortiguado (rodilla)',r:{ok:150,bl:165},fmt:v=>f0(v)+'°',val:(r,C)=>minOn(landW(r,C)[0],landW(r,C).slice(-1)[0],i=>C.ang(i,C.S.hip,C.S.kn,C.S.an)),norm:'flexión a 150° o menos',cue:'Cae suave: dobla rodillas y cadera para absorber.'},
+  {id:'landT',view:'lado',label:'Tronco estable al caer',r:{ok:30,bl:40},fmt:v=>f0(v)+'°',val:(r,C)=>maxOn(landW(r,C)[0],landW(r,C).slice(-1)[0],i=>Math.abs(C.lean(i))),norm:'menos de 30° desde vertical',cue:'Pecho arriba al caer; no te dobles al frente.'},
+  {id:'landV',view:'frente',label:'Rodillas alineadas al caer',r:{ok:.9,bl:.8,hi:1},fmt:v=>f2(v),val:(r,C)=>minOn(landW(r,C)[0],landW(r,C).slice(-1)[0],i=>C.kw[i]),norm:'0.90 o más del ancho de tobillos',cue:'Al caer, rodillas sobre la línea de los pies, nunca hacia adentro.'},
+  CK.rit]},
+ row:{phases:['inicio','jalón','contracción','regreso'],checks:[
+  CK.sway,
+  {id:'ecc',view:'*',label:'Regreso controlado',r:{ok:1,bl:.7,hi:1},fmt:v=>f1(v)+' s',val:r=>r.tEcc,norm:'1 s o más',cue:'Regresa en 1 a 2 segundos, sin soltar el peso.'},
+  CK.rec, CK.tilt]},
+ throw:{phases:['carga','lanzamiento','extensión','regreso'],checks:[
+  {...CK.hipX,r:{ok:165,bl:155,hi:1},norm:'165° o más',cue:'Extiende la cadera por completo al soltar el balón.'},
+  CK.rec, CK.rit]},
+ gen:{phases:['inicio','fase 1','pico','fase 2'],checks:[CK.rit, CK.rec]},
+
  dl:{phases:['setup','jalón','bloqueo','bajada'],track:'barra',checks:[
   {id:'hipL',view:'lado',label:'Cadera bloqueada arriba',r:{ok:170,bl:160,hi:1},fmt:v=>f0(v)+'°',val:(r,C)=>maxOn(r.h0,r.h1,i=>C.ang(i,C.S.sh,C.S.hip,C.S.kn)),norm:'170° o más',cue:'Termina con la cadera: aprieta glúteos hasta quedar recto.'},
   {id:'knL',view:'lado',label:'Rodillas bloqueadas arriba',r:{ok:170,bl:160,hi:1},fmt:v=>f0(v)+'°',val:(r,C)=>maxOn(r.h0,r.h1,i=>C.ang(i,C.S.hip,C.S.kn,C.S.an)),norm:'170° o más',cue:'Estira por completo las rodillas al llegar arriba.'},
@@ -288,11 +371,11 @@ function drawSkel(f,trail){ const r=vid.getBoundingClientRect(); const dpr=devic
 
 /* ---------- resultado ---------- */
 function finish(){
-  RES=analyze(FR,EXK,VIEW);
+  RES=analyze(FR,EXSEL,VIEW);
   if(RES.err){st(RES.err);return}
   if(!RES.reps.length){st('No encontré repeticiones completas. Revisa que el ejercicio elegido sea el correcto y que se vea todo el recorrido.');return}
   st(`${RES.reps.length} reps · vista ${RES.view}${RES.view=='lado'?' (lado '+RES.side+')':''} · escala ${RES.C.CM.toFixed(2)} cm/px`);
-  $('panel').hidden=false; $('pName').textContent=EXN[EXK]; renderReport(); tick();
+  $('panel').hidden=false; $('pName').textContent=EXSEL.n; renderReport(); tick();
 }
 const SC={ok:'ok',bl:'bl',fx:'fx'}, WD={ok:'en meta',bl:'al límite',fx:'corregir'};
 function stateAt(t){ const{reps,C}=RES; const ph=RES.ex.phases; if(t<C.T[reps[0].a]) return[-1,ph[0]];
@@ -300,17 +383,17 @@ function stateAt(t){ const{reps,C}=RES; const ph=RES.ex.phases; if(t<C.T[reps[0]
   return[reps.length-1,ph[0]] }
 function tick(){ if(!RES||RES.err)return; const{C,reps}=RES; const t=vid.currentTime; let i=0; while(i<C.n-1&&C.T[i+1]<=t)i++;
   const[k,ph]=stateAt(t); const r=reps[Math.max(0,k)];
-  const trail=k>=0?rng(r.a,i).filter(q=>q%2==0).map(q=>RES.exk=='sq'?[(C.x(23)[q]+C.x(24)[q])/2,C.hipY[q]]:[C.wrX[q],C.wrY[q]]):[];
+  const trail=k>=0?rng(r.a,i).filter(q=>q%2==0).map(q=>[C.sigX[q],C.sig[q]]):[];
   drawSkel(FR[i],trail);
   const done=k>=0&&t>=C.T[r.h0];
   $('pScore').textContent=done&&r.score!=null?r.score:'—';
   $('pSub').textContent=(k<0?'antes de la rep 1':`rep ${k+1} de ${reps.length}`)+` · vista ${RES.view}`;
   $('pPh').innerHTML=RES.ex.phases.map(p=>`<span class="${p==ph?'on':''}">${p}</span>`).join('');
   const v=C.vel[i]; $('pV').textContent=Math.abs(v)<.05?'0.00':Math.abs(v).toFixed(2);
-  $('pVl').textContent=Math.abs(v)<.05?`${RES.ex.track} quieta`:v>0?'subiendo':'bajando';
+  $('pVl').textContent=Math.abs(v)<.05?'sin movimiento':v>0?'subiendo':'bajando';
   const ht=(C.up?pct(C.sig,95)-C.sig[i]:C.sig[i]-pct(C.sig,5))*C.CM;
-  const live=[[`Altura de la ${RES.ex.track}`,f0(Math.max(0,ht))+' cm']];
-  if(RES.view=='lado'){const S=C.S;live.push(['Rodilla',f0(C.ang(i,S.hip,S.kn,S.an))+'°'],['Cadera',f0(C.ang(i,S.sh,S.hip,S.kn))+'°'],['Torso desde vertical',f0(C.lean(i))+'°']);if(RES.exk=='pp')live.push(['Codo',f0(C.ang(i,S.sh,S.el,S.wr))+'°'])}
+  const live=[[`Altura de ${RES.C.tr}`,f0(Math.max(0,ht))+' cm']];
+  if(RES.view=='lado'){const S=C.S;live.push(['Rodilla',f0(C.ang(i,S.hip,S.kn,S.an))+'°'],['Cadera',f0(C.ang(i,S.sh,S.hip,S.kn))+'°'],['Torso desde vertical',f0(C.lean(i))+'°']);if(['pp','bench','row'].includes(RES.exk))live.push(['Codo',f0(C.ang(i,S.sh,S.el,S.wr))+'°'])}
   else{const a=k>=0?r.a:i;live.push(['Barra: inclinación',((C.tilt[i]-C.tilt[a])*C.CM).toFixed(1)+' cm'],['Cadera: desvío lateral',(((C.hipX[i]-C.ankX[i])-(C.hipX[a]-C.ankX[a]))*C.CM).toFixed(1)+' cm'],['Rodillas / tobillos',f2(C.kw[i])])}
   if(done) r.res.filter(q=>q.stat!='na').forEach(q=>live.push([`<span class="dot" style="background:var(--${SC[q.stat]})"></span>${q.c.label}`,`<span class="${SC[q.stat]}">${q.c.fmt(q.val,r,C)}</span>`]));
   $('pLive').innerHTML=live.map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('');
@@ -322,7 +405,7 @@ new ResizeObserver(()=>RES&&tick()).observe($('vbox'));
 function renderReport(){
   const{reps,C,checks,view}=RES; $('rep').hidden=false;
   const avg=Math.round(mean(reps.filter(r=>r.score!=null).map(r=>r.score)));
-  $('rTitle').textContent=`Análisis de técnica: ${EXN[EXK].toLowerCase()}`;
+  $('rTitle').textContent=`Análisis de técnica: ${RES.name}`;
   $('rSub').textContent=`${reps.length} reps · vista ${view} · ${FR.length} cuadros analizados`;
   $('rDials').innerHTML=reps.map(r=>{const tk=r.res.map((q,i)=>{const a=i/r.res.length*6.283-1.571;return`<line x1="${50+38*Math.cos(a)}" y1="${50+38*Math.sin(a)}" x2="${50+47*Math.cos(a)}" y2="${50+47*Math.sin(a)}" stroke="var(--${q.stat=='na'?'line':SC[q.stat]})" stroke-width="4" stroke-linecap="round"/>`}).join('');
     return`<div class="dial"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="32" fill="var(--card)" stroke="var(--ink)" stroke-width="3"/>${tk}</svg><b>${r.score??'—'}<small>rep ${r.k}</small></b></div>`}).join('');
@@ -333,12 +416,13 @@ function renderReport(){
   $('rStats').innerHTML=[[reps.length,'reps detectadas'],[avg,`calificación promedio (${reps.map(r=>r.score).join(', ')})`],[`<span class="fx">${nf}</span> + <span class="bl">${nb}</span>`,'por corregir: errores + al límite'],[vm.toFixed(2)+' m/s',`velocidad media subiendo; pérdida de pico ${Math.max(0,loss).toFixed(0)}%`]].map(([a,b])=>`<div><div class="num">${a}</div><p>${b}</p></div>`).join('');
   const goods=W.filter(q=>q.stat=='ok').map(q=>q.c.label.toLowerCase()), bads=W.filter(q=>q.stat!='ok').sort((a,b)=>a.score-b.score);
   $('rVerd').innerHTML=`<b>Veredicto:</b> ${nf?'hay que corregir':nb?'técnica sólida con detalles al límite':'técnica sólida y repetible'}. `+(goods.length?`En meta: ${goods.slice(0,4).join(', ')}. `:'')+(bads.length?`A trabajar: ${bads.map(q=>`<b>${q.c.label.toLowerCase()}</b> (${q.c.fmt(q.val,reps.find(r=>r.res.includes(q)),C)})`).join(', ')}.`:'')+(loss>20?` La velocidad pico cayó ${loss.toFixed(0)}%: la serie se acercó a la fatiga.`:'');
-  $('lgH').textContent=`altura de la ${RES.ex.track} (cm)`;
+  $('lgH').textContent=`altura de ${RES.C.tr} (cm)`;
   // tabla
   const head=`<thead><tr><th>Check</th>${reps.map(r=>`<th>Rep ${r.k}</th>`).join('')}<th>Norma</th></tr></thead>`;
   const body=checks.map((c,ci)=>`<tr><td>${c.label}</td>${reps.map(r=>{const q=r.res[ci];return q.stat=='na'?'<td class="n mut">—</td>':`<td class="n ${SC[q.stat]}">${c.fmt(q.val,r,C)}</td>`}).join('')}<td class="mut">${c.norm}</td></tr>`).join('')
    +`<tr><td>Velocidad media subiendo</td>${reps.map(r=>`<td class="n">${f2(r.vMean)} m/s</td>`).join('')}<td class="mut">se mide, no se califica</td></tr>`
    +`<tr><td>Velocidad pico</td>${reps.map(r=>`<td class="n">${f2(r.vPeak)} m/s</td>`).join('')}<td class="mut">pérdida de más de 20% = fatiga</td></tr>`
+   +(RES.exk=='jump'?`<tr><td>Altura del salto (cadera)</td>${reps.map(r=>`<td class="n">${f0(r.jump)} cm</td>`).join('')}<td class="mut">se mide, no se califica</td></tr>`:'')
    +`<tr><td>Recorrido</td>${reps.map(r=>`<td class="n">${f0(r.disp)} cm</td>`).join('')}<td class="mut">igual en cada rep</td></tr>`;
   $('rTable').innerHTML=head+`<tbody>${body}</tbody>`;
   $('rTable').querySelectorAll('tbody td').forEach(td=>{const i=[...td.parentNode.children].indexOf(td);td.dataset.l=$('rTable').rows[0].cells[i].textContent});
@@ -348,7 +432,7 @@ function renderReport(){
   if(tips.length<3) tips.push(view!='lado'?'<b>Graba también de lado.</b> Así se miden bloqueo de cadera, inclinación del torso y la trayectoria de la barra sobre el pie.':'<b>Graba también de frente.</b> Así se miden la barra nivelada, el desvío de cadera y las rodillas hacia adentro.');
   if(tips.length<3) tips.push(`<b>Mantén lo que funciona:</b> ${goods.slice(0,3).join(', ')}.`);
   $('rNext').innerHTML=tips.slice(0,3).map(t=>`<li><div>${t}</div></li>`).join('');
-  $('rHow').textContent=`MediaPipe Pose (33 puntos) encontró el cuerpo en ${FR.filter(f=>f.p).length} de ${FR.length} cuadros (15 por segundo). La ${RES.ex.track} se sigue con ${RES.exk=='sq'?'el centro de la cadera':'el punto medio entre las muñecas'}. Los centímetros salen del largo real de la espinilla que estima el modelo (${C.CM.toFixed(2)} cm por pixel); son aproximados, ±10%. Cada check tiene una regla: en meta, al límite o corregir; la calificación de cada rep es el promedio de sus checks.`;
+  $('rHow').textContent=`MediaPipe Pose (33 puntos) encontró el cuerpo en ${FR.filter(f=>f.p).length} de ${FR.length} cuadros (15 por segundo). El movimiento se sigue con ${RES.C.tr} (${RES.exo.es.toLowerCase()}, analizado como ${FAMN[RES.exk]}). Los centímetros salen del largo real de la espinilla que estima el modelo (${C.CM.toFixed(2)} cm por pixel); son aproximados, ±10%. Cada check tiene una regla: en meta, al límite o corregir; la calificación de cada rep es el promedio de sus checks.`;
   drawChart();
 }
 function drawChart(){ const s=$('chart'),{C,reps}=RES; const Wd=s.clientWidth,Hd=s.clientHeight; if(!Wd)return;
@@ -375,8 +459,8 @@ const CUE={dl:{setup:'Agarre, tensión, aire y jala',jalón:'Empuja el piso, bar
 function lmAt(t){const T=RES.C.T;let i=0;while(i<T.length-1&&T[i+1]<=t)i++;const f=FR[i],g=FR[Math.min(i+1,FR.length-1)];
   if(!f.p)return{i,p:g.p};if(!g.p||g===f)return{i,p:f.p};const u=Math.max(0,Math.min(1,(t-f.t)/((g.t-f.t)||1)));
   return{i,p:f.p.map((q,j)=>[q[0]+(g.p[j][0]-q[0])*u,q[1]+(g.p[j][1]-q[1])*u,q[2]])}}
-function liveVals(i,k,r){const C=RES.C,S=C.S;const ht=(C.up?pct(C.sig,95)-C.sig[i]:C.sig[i]-pct(C.sig,5))*C.CM;const out=[['Altura de la '+RES.ex.track,f0(Math.max(0,ht))+' cm',PAL.ink]];
-  if(RES.view=='lado'){out.push(['Rodilla',f0(C.ang(i,S.hip,S.kn,S.an))+'°',PAL.li],['Cadera',f0(C.ang(i,S.sh,S.hip,S.kn))+'°',PAL.or],['Torso desde vertical',f0(C.lean(i))+'°',PAL.cy]);if(RES.exk=='pp')out.push(['Codo',f0(C.ang(i,S.sh,S.el,S.wr))+'°',PAL.li])}
+function liveVals(i,k,r){const C=RES.C,S=C.S;const ht=(C.up?pct(C.sig,95)-C.sig[i]:C.sig[i]-pct(C.sig,5))*C.CM;const out=[['Altura de '+RES.C.tr,f0(Math.max(0,ht))+' cm',PAL.ink]];
+  if(RES.view=='lado'){out.push(['Rodilla',f0(C.ang(i,S.hip,S.kn,S.an))+'°',PAL.li],['Cadera',f0(C.ang(i,S.sh,S.hip,S.kn))+'°',PAL.or],['Torso desde vertical',f0(C.lean(i))+'°',PAL.cy]);if(['pp','bench','row'].includes(RES.exk))out.push(['Codo',f0(C.ang(i,S.sh,S.el,S.wr))+'°',PAL.li])}
   else{const a=k>=0?r.a:i;out.push(['Barra: inclinación',((C.tilt[i]-C.tilt[a])*C.CM).toFixed(1)+' cm',PAL.cy],['Cadera: desvío lateral',(((C.hipX[i]-C.ankX[i])-(C.hipX[a]-C.ankX[a]))*C.CM).toFixed(1)+' cm',PAL.or],['Rodillas / tobillos',f2(C.kw[i]),PAL.li])}
   return out}
 function drawComp(g,t,VW,VH,PW){
@@ -385,15 +469,15 @@ function drawComp(g,t,VW,VH,PW){
   const T=(x,y,str,sz,col,w=400,al='left',fam='Barlow')=>{g.font=`${w} ${sz}px "${fam}", sans-serif`;g.fillStyle=col;g.textAlign=al;g.fillText(str,x,y)};
   // esqueleto
   if(p){const P=j=>[p[j][0]*s,p[j][1]*s];g.lineCap='round';
-    if(k>=0){g.fillStyle=PAL.cy;for(let q=r.a;q<=i;q+=2){const x=RES.exk=='sq'?(C.x(23)[q]+C.x(24)[q])/2:C.wrX[q],y=RES.exk=='sq'?C.hipY[q]:C.wrY[q];g.beginPath();g.arc(x*s,y*s,3.4,0,7);g.fill()}}
+    if(k>=0){g.fillStyle=PAL.cy;for(let q=r.a;q<=i;q+=2){const x=C.sigX[q],y=C.sig[q];g.beginPath();g.arc(x*s,y*s,3.4,0,7);g.fill()}}
     const ax=(p[27][0]+p[28][0])/2*s;g.strokeStyle='rgba(255,255,255,.7)';g.lineWidth=2;g.setLineDash([2,8]);g.beginPath();g.moveTo(ax,Math.max(p[27][1],p[28][1])*s+20);g.lineTo(ax,Math.min(p[0][1]*s-60,VH*0.15));g.stroke();g.setLineDash([]);
     g.lineWidth=5;for(const[a,b,c]of PAIRS){g.strokeStyle=c=='L'?PAL.li:c=='R'?PAL.or:'#fff';g.beginPath();g.moveTo(...P(a));g.lineTo(...P(b));g.stroke()}
-    if(RES.exk!='sq'){g.strokeStyle=PAL.cy;g.lineWidth=5;g.beginPath();g.moveTo(...P(15));g.lineTo(...P(16));g.stroke()}
+    if(C.bar){g.strokeStyle=PAL.cy;g.lineWidth=5;g.beginPath();g.moveTo(...P(15));g.lineTo(...P(16));g.stroke()}
     for(const j of[11,12,13,14,15,16,23,24,25,26,27,28]){g.fillStyle='#fff';g.beginPath();g.arc(...P(j),5.5,0,7);g.fill();g.strokeStyle='#111';g.lineWidth=1.5;g.stroke()}}
   // panel
   const x0=VW,L=x0+28,R=x0+PW-28;g.fillStyle=PAL.bg;g.fillRect(x0,0,PW,VH);g.fillStyle='rgba(255,255,255,.08)';g.fillRect(x0,0,2,VH);
   const done=k>=0&&t>=C.T[r.h0];
-  let ts=44;const tt=EXN[RES.exk].toUpperCase();do{g.font=`700 ${ts}px "Barlow Condensed", sans-serif`;if(g.measureText(tt).width<=R-L-130)break;ts-=2}while(ts>24);T(L,64,tt,ts,PAL.ink,700,'left','Barlow Condensed');
+  let ts=44;const tt=RES.name.toUpperCase();do{g.font=`700 ${ts}px "Barlow Condensed", sans-serif`;if(g.measureText(tt).width<=R-L-130)break;ts-=2}while(ts>24);T(L,64,tt,ts,PAL.ink,700,'left','Barlow Condensed');
   T(R-44,64,done&&r.score!=null?String(r.score):'—',52,PAL.ink,700,'right','Barlow Condensed');T(R,64,'/100',14,PAL.cy,600,'right');
   T(L,92,`vista ${RES.view} · `+(k<0?'antes de la rep 1':`rep ${k+1} de ${reps.length}`),16,PAL.mut);
   const phs=RES.ex.phases,tw=(R-L-18)/4;phs.forEach((q,j)=>{const on=q==ph,xx=L+j*(tw+6);g.fillStyle=on?PAL.cy:'rgba(255,255,255,.08)';g.beginPath();g.roundRect(xx,110,tw,32,6);g.fill();T(xx+tw/2,131,q,15,on?PAL.bg:PAL.mut,on?600:400,'center')});
@@ -403,7 +487,7 @@ function drawComp(g,t,VW,VH,PW){
     T(xx+bw-10,204,dn&&q.score!=null?String(q.score):'—',dn?30:22,PAL.ink,700,'right','Barlow Condensed');
     if(dn)q.res.forEach((c,m)=>{if(c.stat=='na')return;g.fillStyle=STC[c.stat];g.fillRect(xx+10+m*9,208,7,4)})}
   // gráfica
-  const gy=258,gh=118;T(L,248,'Altura de la '+RES.ex.track,16,PAL.ink,600);T(R,248,`${t.toFixed(1)} de ${C.T[C.n-1].toFixed(1)} s`,13,PAL.mut,400,'right');
+  const gy=258,gh=118;T(L,248,'Altura de '+RES.C.tr,16,PAL.ink,600);T(R,248,`${t.toFixed(1)} de ${C.T[C.n-1].toFixed(1)} s`,13,PAL.mut,400,'right');
   g.fillStyle='rgba(255,255,255,.04)';g.fillRect(L,gy,R-L,gh);
   const a0=Math.max(0,reps[0].a-8),a1=Math.min(C.n-1,reps[reps.length-1].e+8),hh=q=>Math.max(0,(C.up?pct(C.sig,95)-C.sig[q]:C.sig[q]-pct(C.sig,5))*C.CM);
   let hm=10;for(let q=a0;q<=a1;q++)hm=Math.max(hm,hh(q));hm*=1.1;const X=q=>L+(C.T[q]-C.T[a0])/((C.T[a1]-C.T[a0])||1)*(R-L),Yh=h=>gy+gh-6-h/hm*(gh-12);
@@ -414,11 +498,11 @@ function drawComp(g,t,VW,VH,PW){
   // velocidad
   const v=C.vel[i];T(L,470,Math.abs(v)<.05?'0.00':Math.abs(v).toFixed(2),80,PAL.ink,700,'left','Barlow Condensed');
   g.font='700 80px "Barlow Condensed", sans-serif';const vw=g.measureText('0.00').width;T(L+vw+8,470,'m/s',16,PAL.mut);
-  T(R,432,'velocidad de la '+RES.ex.track,13,PAL.mut,400,'right');T(R,456,Math.abs(v)<.05?`${RES.ex.track} quieta`:v>0?'subiendo':'bajando',17,Math.abs(v)<.05?PAL.mut:v>0?PAL.cy:PAL.or,600,'right');
+  T(R,432,'velocidad de '+RES.C.tr,13,PAL.mut,400,'right');T(R,456,Math.abs(v)<.05?'sin movimiento':v>0?'subiendo':'bajando',17,Math.abs(v)<.05?PAL.mut:v>0?PAL.cy:PAL.or,600,'right');
   // números
   T(L,508,k>=0?`Números rep ${k+1}`:'Preparación',16,PAL.ink,600);
   const cells=k<0?[]:[['Tiempo de subida',done?f1(r.tConc)+' s':'—'],['Vel. media subiendo',done?f2(r.vMean)+' m/s':'—'],['Vel. pico',done?f2(r.vPeak)+' m/s':'—'],['Recorrido',done?f0(r.disp)+' cm':'—'],
-    [RES.exk=='sq'?'Pausa abajo':'Pausa arriba',t>=C.T[r.h1]?f1(r.tHold)+' s':'—'],['Bajada',(RES.exk=='sq'?t>=C.T[r.h0]:t>=C.T[r.e]&&r.done)&&!isNaN(r.tEcc)?f1(r.tEcc)+' s':'—']];
+    [C.up?'Pausa arriba':'Pausa abajo',t>=C.T[r.h1]?f1(r.tHold)+' s':'—'],['Bajada',(!C.up?t>=C.T[r.h0]:t>=C.T[r.e]&&r.done)&&!isNaN(r.tEcc)?f1(r.tEcc)+' s':'—']];
   cells.forEach(([a,b],q)=>{const xx=L+(q%2)*((R-L)/2),yy=534+Math.floor(q/2)*50;T(xx,yy,a,13,PAL.mut);T(xx,yy+26,b,26,PAL.ink,700,'left','Barlow Condensed')});
   // en vivo
   T(L,700,'En vivo',16,PAL.ink,600);T(R,700,'ahora',12,PAL.mut,400,'right');
@@ -430,7 +514,7 @@ function drawComp(g,t,VW,VH,PW){
     T(R,yy,av?q.c.fmt(q.val,r,C):'…',15,av?STC[q.stat]:PAL.mut,600,'right')});
   else T(L,cy0+30,'Se califican al terminar cada subida.',14,PAL.mut);
   const bad=done?r.res.filter(q=>q.stat=='fx'||q.stat=='bl').sort((a,b)=>a.score-b.score)[0]:null;
-  const cue=bad?bad.c.cue:(CUE[RES.exk][ph]||'');g.fillStyle=PAL.or;g.beginPath();g.roundRect(L,VH-86,R-L,48,6);g.fill();
+  const cue=bad?bad.c.cue:((CUE[RES.exk]||{})[ph]||'Movimiento controlado y recorrido completo');g.fillStyle=PAL.or;g.beginPath();g.roundRect(L,VH-86,R-L,48,6);g.fill();
   g.font='600 15px Barlow, sans-serif';let cu=cue;while(g.measureText(cu).width>R-L-24&&cu.length>10)cu=cu.slice(0,-2);if(cu!=cue)cu=cu.trimEnd()+'…';T(L+12,VH-56,cu,15,PAL.bg,600);
   T(R,VH-16,'análisis de pose · 33 puntos',11,PAL.mut,400,'right');
 }
@@ -447,7 +531,7 @@ $('expBtn').onclick=async()=>{
       if(vid.currentTime>=dur-0.04){end();return}vid.requestVideoFrameCallback?vid.requestVideoFrameCallback(step):requestAnimationFrame(step)};
     vid.play().then(step).catch(end)});
   drawComp(g,vid.currentTime,VW,VH,PW);await new Promise(q=>setTimeout(q,400));await new Promise(q=>{rec.onstop=q;rec.stop()});vid.onended=null;
-  const type=rec.mimeType||mime||'video/mp4',ext=type.includes('mp4')?'mp4':'webm',blob=new Blob(ch,{type}),name=`analisis-${EXK}.${ext}`,url=URL.createObjectURL(blob);
+  const type=rec.mimeType||mime||'video/mp4',ext=type.includes('mp4')?'mp4':'webm',blob=new Blob(ch,{type}),name=`analisis-${RES.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}.${ext}`,url=URL.createObjectURL(blob);
   const file=new File([blob],name,{type});const out=$('expOut');
   out.innerHTML=`<video src="${url}" controls playsinline style="width:100%;max-width:720px;border-radius:10px"></video>`;
   if(navigator.canShare&&navigator.canShare({files:[file]})){const b=document.createElement('button');b.className='pri';b.textContent='Guardar o compartir';b.onclick=()=>navigator.share({files:[file]}).catch(()=>{});out.append(b)}
@@ -471,7 +555,7 @@ $('live').onclick=async()=>{
     lastRes=null; await pose.send({image:vid}); const r=lastRes, t=(performance.now()-t0)/1000;
     FR.push({t, p:r&&r.poseLandmarks?r.poseLandmarks.map(l=>[l.x*W,l.y*H,l.visibility??1]):null, w:r&&r.poseWorldLandmarks?r.poseWorldLandmarks.map(l=>[l.x,l.y,l.z]):null});
     drawSkel(FR[FR.length-1]);
-    if(t-lastA>1){ lastA=t; const a=analyze(FR,EXK,VIEW); st(`En vivo · ${t.toFixed(0)} s · ${a.reps?a.reps.length:0} reps`+(FR[FR.length-1].p?'':' · no veo el cuerpo completo')) }
+    if(t-lastA>1){ lastA=t; const a=analyze(FR,EXSEL,VIEW); st(`En vivo · ${t.toFixed(0)} s · ${a.reps?a.reps.length:0} reps`+(FR[FR.length-1].p?'':' · no veo el cuerpo completo')) }
     await new Promise(q=>requestAnimationFrame(q));
   }
   $('live').textContent='◉ Cámara en vivo';
