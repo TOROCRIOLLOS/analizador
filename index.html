@@ -179,7 +179,7 @@ details summary{cursor:pointer;font-weight:600;padding:10px 0;min-height:44px}
   </details>
 </div></section>
 
-<button type="button" class="newBtn fab" id="fab" hidden>↺ New analysis</button>
+<button type="button" class="newBtn fab" id="fab">↺ New analysis</button>
 <style>.fab{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));z-index:20;background:var(--cy);color:#2a1200;border-color:var(--cy);font-weight:700;border-radius:999px;padding:12px 20px;box-shadow:0 6px 20px rgba(0,0,0,.35)}</style>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/pose.js" crossorigin="anonymous"></script>
 <script>
@@ -594,7 +594,7 @@ function resetAll(){
   window.scrollTo({top:0,behavior:'smooth'}); setTimeout(()=>{try{wheel.focus({preventScroll:true})}catch(e){}},400);
 }
 document.querySelectorAll('.newBtn').forEach(b=>b.onclick=resetAll);
-const syncFab=()=>{$('fab').hidden=vid.hidden};new MutationObserver(syncFab).observe(vid,{attributes:true,attributeFilter:['hidden']});syncFab();
+
 
 /* ---------- historial ---------- */
 const HK='tec_hist_v1', LBKG=0.45359237;
