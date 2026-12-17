@@ -54,6 +54,12 @@ button[disabled]{opacity:.45;cursor:default}
 .exinfo{font-size:14px;color:var(--mut);margin-top:8px;line-height:1.4}.exinfo b{color:var(--ink)}.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}
 .acts input{position:absolute;opacity:0;width:1px;height:1px}
+.sw{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;font-size:16px;position:relative}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw .trk{flex:none;width:52px;height:30px;border-radius:15px;background:var(--line);position:relative;transition:background .2s}
+.sw .trk::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.sw input:checked+.trk{background:var(--cy)}.sw input:checked+.trk::after{transform:translateX(22px)}
+.sw input:focus-visible+.trk{outline:3px solid var(--cy);outline-offset:2px}
 .tip{font-size:14px;color:var(--mut);margin:12px 0 0}
 </style>
 <section class="band top"><div class="wrap">
@@ -68,13 +74,12 @@ button[disabled]{opacity:.45;cursor:default}
   <div class="wbox"><input id="wIn" type="number" inputmode="decimal" min="0" step="0.5" placeholder="e.g. 100"><select id="wU" aria-label="Unit"><option value="kg">kg</option><option value="lb">lb</option></select></div>
   <div class="lbl">Camera view</div>
   <div class="chips" id="viewChips"></div>
-  <div class="lbl">Phone camera</div>
-  <div class="chips" id="camChips"></div>
+
   <div class="acts">
     <label class="btn pri" for="cam">● Record with camera<input id="cam" type="file" accept="video/*" capture="environment"></label>
     <label class="btn" for="pick">Choose video<input id="pick" type="file" accept="video/*"></label>
     <button type="button" id="live" style="grid-column:1/-1">◉ Live camera</button>
-    <button type="button" id="flip" style="grid-column:1/-1" hidden>⇄ Switch to front camera</button>
+    <label class="sw" for="frontSw" style="grid-column:1/-1"><input type="checkbox" id="frontSw" role="switch"><span class="trk" aria-hidden="true"></span><span><b>Front camera</b> <span class="mut" id="swTxt">· using the back camera</span></span></label>
   </div>
   <p class="tip">Keep the phone still (propped up or on a tripod), whole body in frame head to toe, about 3 m (10 ft) away. From the side, put the camera at hip height.</p>
 </div></section>
@@ -668,11 +673,8 @@ let stream=null, rec=null, chunks=[], liveOn=false, relive=false;
 let FACING='environment'; try{FACING=localStorage.getItem('tec_cam')||'environment'}catch(e){}
 const CAMN={environment:'back camera',user:'front camera'};
 function setFacing(k){FACING=k;try{localStorage.setItem('tec_cam',k)}catch(e){}$('cam').setAttribute('capture',k);
-  $('camChips').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.k==k));
-  $('flip').textContent='⇄ Switch to '+CAMN[k=='user'?'environment':'user']}
-$('camChips').innerHTML=[['environment','Back camera'],['user','Front camera (selfie)']].map(([k,t])=>`<button type="button" data-k="${k}" aria-pressed="${k==FACING}">${t}</button>`).join('');
-$('camChips').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.k==FACING)return;setFacing(b.dataset.k);if(liveOn){relive=true;liveOn=false}};
-$('flip').onclick=()=>{setFacing(FACING=='user'?'environment':'user');if(liveOn){relive=true;liveOn=false}};
+  $('frontSw').checked=k=='user';$('swTxt').textContent=k=='user'?'· on (selfie view)':'· using the back camera'}
+$('frontSw').onchange=e=>{setFacing(e.target.checked?'user':'environment');if(liveOn){relive=true;liveOn=false}};
 setFacing(FACING);
 $('live').onclick=async()=>{
   if(liveOn){ liveOn=false; return }
@@ -683,7 +685,7 @@ $('live').onclick=async()=>{
   vid.removeAttribute('src'); vid.srcObject=stream; vid.hidden=false; vid.controls=false; $('ph').hidden=true;
   await vid.play(); W=vid.videoWidth; H=vid.videoHeight;
   chunks=[]; try{ rec=new MediaRecorder(stream); rec.ondataavailable=e=>e.data.size&&chunks.push(e.data); rec.start(500) }catch(e){ rec=null }
-  liveOn=true; $('flip').hidden=false; $('live').textContent='■ Stop and see report'; const t0=performance.now(); let lastA=0;
+  liveOn=true; $('live').textContent='■ Stop and see report'; const t0=performance.now(); let lastA=0;
   while(liveOn){
     lastRes=null; await pose.send({image:vid}); const r=lastRes, t=(performance.now()-t0)/1000;
     FR.push({t, p:r&&r.poseLandmarks?r.poseLandmarks.map(l=>[l.x*W,l.y*H,l.visibility??1]):null, w:r&&r.poseWorldLandmarks?r.poseWorldLandmarks.map(l=>[l.x,l.y,l.z]):null});
@@ -691,7 +693,7 @@ $('live').onclick=async()=>{
     if(t-lastA>1){ lastA=t; const a=analyze(FR,EXSEL,VIEW); st(`Live · ${t.toFixed(0)} s · ${a.reps?a.reps.length:0} reps`+(FR[FR.length-1].p?'':' · whole body not visible')) }
     await new Promise(q=>requestAnimationFrame(q));
   }
-  $('live').textContent='◉ Live camera'; $('flip').hidden=true;
+  $('live').textContent='◉ Live camera';
   if(rec){ await new Promise(q=>{rec.onstop=q; rec.stop()}) }
   stream.getTracks().forEach(t=>t.stop()); vid.srcObject=null;
   if(relive){ relive=false; FR=[]; chunks=[]; st('Switching to the '+CAMN[FACING]+'…'); return $('live').onclick() }
